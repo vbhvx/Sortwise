@@ -33,3 +33,8 @@ next-env.d.ts
 # prisma generated files
 prisma/migrations/*_*/migration.sql
 
+.vercel
+.env*
+
+# taste-skill workspace
+.taste-skill/

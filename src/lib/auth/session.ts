@@ -1,23 +1,6 @@
-import jwt from 'jsonwebtoken';
-import { cookies } from 'next/headers';
-import { NextRequest } from 'next/server';
+import { auth, currentUser } from '@clerk/nextjs/server';
 import { Role } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
-
-const DEV_FALLBACK_SECRET = 'sortwise-fallback-secret-2026';
-
-// The fallback only applies outside production (local dev and tests).
-function getSigningSecret(): string {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('JWT_SECRET must be set in production');
-    }
-    return DEV_FALLBACK_SECRET;
-  }
-  return secret;
-}
-const COOKIE_NAME = 'sortwise_auth_token';
 
 export interface AuthSession {
   userId: string;
@@ -28,44 +11,24 @@ export interface AuthSession {
   role: Role;
 }
 
-export function signToken(payload: AuthSession): string {
-  return jwt.sign(payload, getSigningSecret(), { expiresIn: '7d' });
-}
+// Clerk proves who the caller is; organization and role come from our own
+// database, keyed by the caller's verified primary email address.
+export async function getSession(): Promise<AuthSession | null> {
+  const { userId } = await auth();
+  if (!userId) return null;
 
-export function verifyToken(token: string): AuthSession | null {
-  try {
-    return jwt.verify(token, getSigningSecret()) as AuthSession;
-  } catch {
+  const user = await currentUser();
+  const email = user?.primaryEmailAddress?.emailAddress;
+  if (!email || user?.primaryEmailAddress?.verification?.status !== 'verified') {
     return null;
   }
-}
 
-export async function getSession(): Promise<AuthSession | null> {
-  const cookieStore = cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
-  if (!token) return null;
-  return verifyToken(token);
-}
-
-export function getSessionFromRequest(request: NextRequest): AuthSession | null {
-  const authHeader = request.headers.get('Authorization');
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7);
-    const session = verifyToken(token);
-    if (session) return session;
-  }
-
-  const cookieToken = request.cookies.get(COOKIE_NAME)?.value;
-  if (cookieToken) {
-    return verifyToken(cookieToken);
-  }
-
-  return null;
+  return authenticateUser(email);
 }
 
 export async function authenticateUser(email: string): Promise<AuthSession | null> {
   const user = await prisma.user.findUnique({
-    where: { email },
+    where: { email: email.toLowerCase() },
     include: {
       memberships: {
         include: {
@@ -90,4 +53,3 @@ export async function authenticateUser(email: string): Promise<AuthSession | nul
     role: primaryMembership.role,
   };
 }
-

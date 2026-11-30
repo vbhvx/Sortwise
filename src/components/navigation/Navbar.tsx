@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/nextjs';
 import { usePathname } from 'next/navigation';
 import {
   ShieldAlert,
@@ -11,27 +12,13 @@ import {
   FileCheck2,
   History,
   Settings,
-  ChevronDown,
-  UserCheck,
-  Building2,
-  AlertTriangle,
   Menu,
   X,
 } from 'lucide-react';
 
-export interface Persona {
-  userId: string;
-  email: string;
-  fullName: string;
-  title?: string;
-  role: string;
-}
-
 export function Navbar() {
   const pathname = usePathname();
   const [session, setSession] = useState<any>(null);
-  const [personas, setPersonas] = useState<Persona[]>([]);
-  const [showPersonaMenu, setShowPersonaMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -43,27 +30,8 @@ export function Navbar() {
       const res = await fetch('/api/v1/auth/session');
       const data = await res.json();
       if (data.session) setSession(data.session);
-      if (data.availablePersonas) setPersonas(data.availablePersonas);
     } catch (err) {
       console.error('Failed to load session:', err);
-    }
-  };
-
-  const switchPersona = async (email: string) => {
-    try {
-      const res = await fetch('/api/v1/auth/switch-role', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (data.session) {
-        setSession(data.session);
-        setShowPersonaMenu(false);
-        window.location.reload();
-      }
-    } catch (err) {
-      console.error('Failed to switch persona:', err);
     }
   };
 
@@ -143,68 +111,28 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* User Persona Switcher */}
+          {/* Signed-in user */}
           <div className="flex items-center space-x-3">
-            <div className="relative">
-              <button
-                onClick={() => setShowPersonaMenu(!showPersonaMenu)}
-                className="flex items-center space-x-2 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-slate-300 bg-slate-50 text-left transition-all"
-                title="Switch active user persona to test RBAC roles"
-              >
-                <div className="hidden sm:block">
+            <SignedIn>
+              {session && (
+                <div className="hidden sm:block text-right">
                   <div className="text-xs font-semibold text-slate-800 leading-tight">
-                    {session?.fullName || 'Sarah Chen'}
+                    {session.fullName}
                   </div>
-                  <div className="text-[10px] text-slate-500 flex items-center gap-1">
-                    <span
-                      className={`inline-block px-1 rounded text-[9px] font-semibold border ${getRoleBadgeColor(
-                        session?.role || 'COMPLAINT_REVIEWER'
-                      )}`}
-                    >
-                      {session?.role || 'COMPLAINT_REVIEWER'}
-                    </span>
-                  </div>
-                </div>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-              </button>
-
-              {/* Persona Dropdown */}
-              {showPersonaMenu && (
-                <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-1">
-                  <div className="px-3 py-1.5 border-b border-slate-100">
-                    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                      Switch Role Persona (RBAC Simulation)
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Apex Biomedical Quality Systems
-                    </p>
-                  </div>
-                  <div className="max-h-64 overflow-y-auto divide-y divide-slate-50">
-                    {personas.map((p) => (
-                      <button
-                        key={p.userId}
-                        onClick={() => switchPersona(p.email)}
-                        className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-slate-50 transition-colors ${
-                          session?.email === p.email ? 'bg-brand-50/60 font-semibold' : ''
-                        }`}
-                      >
-                        <div>
-                          <div className="text-slate-900 font-medium">{p.fullName}</div>
-                          <div className="text-[10px] text-slate-500">{p.title || p.email}</div>
-                        </div>
-                        <span
-                          className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${getRoleBadgeColor(
-                            p.role
-                          )}`}
-                        >
-                          {p.role}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                  <span
+                    className={`inline-block px-1 rounded text-[9px] font-semibold border ${getRoleBadgeColor(
+                      session.role
+                    )}`}
+                  >
+                    {session.role}
+                  </span>
                 </div>
               )}
-            </div>
+              <UserButton />
+            </SignedIn>
+            <SignedOut>
+              <SignInButton />
+            </SignedOut>
 
             {/* Mobile menu trigger */}
             <button

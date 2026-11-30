@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
-import { getSessionFromRequest, getSession, authenticateUser } from '@/lib/auth/session';
+import { getSession } from '@/lib/auth/session';
 import { recordAuditEvent } from '@/lib/observability/audit';
 import { hasPermission } from '@/lib/auth/rbac';
 import { CapaStatus, Priority } from '@prisma/client';
 
 export async function GET(request: NextRequest) {
-  let session = getSessionFromRequest(request) || (await getSession());
+  const session = await getSession();
   if (!session) {
-    session = await authenticateUser('reviewer@apexquality.com');
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const { searchParams } = new URL(request.url);
@@ -56,9 +56,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let session = getSessionFromRequest(request) || (await getSession());
+  const session = await getSession();
   if (!session) {
-    session = await authenticateUser('investigator@apexquality.com');
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   if (!hasPermission(session!.role, 'capa:create')) {

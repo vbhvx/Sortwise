@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
-import { getSessionFromRequest, getSession, authenticateUser } from '@/lib/auth/session';
+import { getSession } from '@/lib/auth/session';
 import { ComplaintStatus, Priority, CapaStatus } from '@prisma/client';
 
 export async function GET(request: NextRequest) {
-  let session = getSessionFromRequest(request) || (await getSession());
+  const session = await getSession();
   if (!session) {
-    session = await authenticateUser('reviewer@apexquality.com');
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const orgId = session!.organizationId;
